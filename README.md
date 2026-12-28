@@ -12,11 +12,15 @@ Note: this project was miograted from using Poetry to [uv](https://github.com/as
 
 Clone the repository. Use the fast Python package manager [uv](https://github.com/astral-sh/uv) to install all the dependencies of Voicebrief.
 
+Voicebrief currently supports Python 3.11-3.13.
+
 ```bash
 uv sync
 ```
 
 **Note:** Before running `uv sync`, install platform-specific dependencies. See the [System Dependencies](#system-dependencies) section below for details.
+
+If your default interpreter is Python 3.14+, run `uv sync --python 3.13`.
 
 ## Configuration for usage with OpenAI
 
