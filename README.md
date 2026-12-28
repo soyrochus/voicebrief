@@ -24,13 +24,13 @@ Create a text file _".env"_ in the root of the project. This will contain the "O
 
 ```bash
 OPENAI_API_KEY=sk-A_seCR_et_key_GENERATED_foryou_by_OPENAI
-OPENAI_MODEL=gpt-4o  # Optional: defaults to gpt-4o if not specified
+OPENAI_MODEL=gpt-6-luna  # Optional: default text formatting and summary model
 ```
 The key is loaded into the execution context of the application when run from the command line or run in the debugger.
 
 Alternatively, if the file is not present, then 'voicebrief' will look for the environment variable "OPENAI_API_KEY".
 
-You can also specify a different OpenAI model by setting the `OPENAI_MODEL` environment variable (e.g., "gpt-4o", "gpt-4-turbo", etc.).
+You can also specify a different OpenAI model by setting the `OPENAI_MODEL` environment variable (for example, "gpt-6-luna" or another supported text model). This does not select the speech recognition model.
 
 
 ## Tests, checks etc
