@@ -1,0 +1,4 @@
+#!/bin/sh
+# Finder sessions may lack Homebrew's standard search paths.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+exec "$(dirname "$0")/voicebrief-rs" --gui

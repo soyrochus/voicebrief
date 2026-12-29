@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VoiceBrief Rust
+Comment=Transcribe audio or video recordings
+Exec=voicebrief-rs --gui
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=Audio;Transcription;Video;
