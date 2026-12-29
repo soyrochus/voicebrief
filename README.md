@@ -1,245 +1,224 @@
-# Voicebrief
+# VoiceBrief
 
-Converts video / audio conversations to text and subsequently provides a summary into a manageable report.
+VoiceBrief transcribes audio and video recordings. It saves the raw text and can also produce an edited transcript, a full Markdown document, or both.
 
+![VoiceBrief converts audio and video to text](images/voicebrief_small.png)
 
-![Voicebrief converts video / audio conversations to text ](images/voicebrief_small.png)
+This repository contains two independent applications. You can install either one or keep both. The existing `voicebrief` command still runs Python.
 
-Note: this project was miograted from using Poetry to [uv](https://github.com/astral-sh/uv) with [poetry2uv](https://github.com/soyrochus/poetry2uv)
+| Choose | Command | What you need |
+| --- | --- | --- |
+| [Rust desktop and CLI](#install-voicebrief-rust) | `voicebrief-rs` | Rust and Cargo to build, GTK 4, FFmpeg and ffprobe |
+| [Rust CLI only](#build-the-cli-only) | `voicebrief-rs` | Rust and Cargo to build, FFmpeg and ffprobe |
+| [Python desktop and CLI](#install-voicebrief-python) | `voicebrief` | Python 3.11–3.13, uv, GTK 4, FFmpeg and ffprobe |
+
+The Rust application runs without Python or uv. Python users can continue with their current installation. See the [Rust port specification](specs/port-to-rust-spec.md) for the scope of the port and the [validation notes](rust/VALIDATION.md) for the checks completed on Linux.
 
 ## Installation
 
+For a source installation, clone the repository and run the commands below from its root.
 
-Clone the repository. Use the fast Python package manager [uv](https://github.com/astral-sh/uv) to install all the dependencies of Voicebrief.
-
-Voicebrief currently supports Python 3.11-3.13.
-
-```bash
-uv sync
+```sh
+git clone https://github.com/soyrochus/voicebrief.git
+cd voicebrief
 ```
 
-**Note:** Before running `uv sync`, install platform-specific dependencies. See the [System Dependencies](#system-dependencies) section below for details.
+If you already have a Rust release archive, follow the [package installation instructions](rust/README.md#install-a-release-archive). The archive includes the compiled executable. Install the native runtime dependencies for your platform and skip the compiler and Cargo steps.
 
-If your default interpreter is Python 3.14+, run `uv sync --python 3.13`.
+## Install VoiceBrief Rust
 
-## Configuration for usage with OpenAI
+### 1. Install native dependencies
 
-Create a text file _".env"_ in the root of the project. This will contain the "OPENAI_API_KEY" environment variable used by the application to obtain the token associated to a valid OpenAI account when calling the API. 
+**Ubuntu or Debian**
 
-```bash
-OPENAI_API_KEY=sk-A_seCR_et_key_GENERATED_foryou_by_OPENAI
-OPENAI_MODEL=gpt-6-luna  # Optional: default text formatting and summary model
-```
-The key is loaded into the execution context of the application when run from the command line or run in the debugger.
-
-Alternatively, if the file is not present, then 'voicebrief' will look for the environment variable "OPENAI_API_KEY".
-
-You can also specify a different OpenAI model by setting the `OPENAI_MODEL` environment variable (for example, "gpt-6-luna" or another supported text model). This does not select the speech recognition model.
-
-
-## Tests, checks etc
-
-
-Voicebrief uses the following tools to test and verify the code:
-
-- [pytest](pytest.org/): my favourite Python testing tool
-- [mypy](https://mypy-lang.org/): Optional static type checking for Python
-- [flake8](https://flake8.pycqa.org/): lightweight linting tool/style enforcer (PEP8)
-- [black](https://github.com/psf/black): Python code formatter
-
-You can run each tool with:
-
-```bash
-uv run tool-name [path]
+```sh
+sudo apt update
+sudo apt install build-essential curl ffmpeg
+# Add these for the GTK desktop
+sudo apt install pkg-config libgtk-4-dev
 ```
 
-for example:
+**macOS**
 
-```bash
-uv run mypy voicebrief
+Install the Xcode Command Line Tools if needed, then use [Homebrew](https://brew.sh/).
+
+```sh
+xcode-select --install
+brew install ffmpeg
+# Add these for the GTK desktop
+brew install pkg-config gtk4
 ```
 
-or run all tools automatically with:
+**Windows**
 
-```bash
-uv run check-all
-```
-In this case, the 'check-all' command stops running the commands if one fails.
+Use the CLI-only build. Install the [Visual Studio C++ Build Tools and Windows SDK](https://rust-lang.github.io/rustup/installation/windows-msvc.html). Download a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows) and add its `bin` directory to `PATH` so both `ffmpeg.exe` and `ffprobe.exe` are available.
 
+### 2. Install Rust and Cargo
 
-Note that the 'flake8' tool obtains its settings from the '.flake8' config file, not pyproject.toml.
+Use the current stable toolchain from [rustup](https://rust-lang.org/tools/install/). On Linux or macOS, run the installer and load Cargo into the current shell.
 
-The 'check-all' command is implemented in the dev_env/runchecks.py script. You can run it directly with:
-
-```bash
-uv run python devenv/run_checks.py
+```sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
 ```
 
+On Windows, run `rustup-init.exe` from the same download page, select the stable MSVC toolchain and reopen PowerShell. If you already manage Rust with rustup, use `rustup update stable` to update it.
+
+Check that the compiler, package manager and media tools are available.
+
+```sh
+rustc --version
+cargo --version
+ffmpeg -version
+ffprobe -version
+```
+
+For the desktop build, also run `pkg-config --modversion gtk4`. Rust probes every recording with ffprobe. Video extraction requires FFmpeg with the `libmp3lame` encoder. See [native dependency checks](rust/README.md#native-dependencies) for troubleshooting.
+
+### 3. Choose one Rust build
+
+Cargo downloads and compiles the dependencies pinned in [rust/Cargo.lock](rust/Cargo.lock). Choose one of the following builds. They write to the same executable path.
+
+#### Build the desktop and CLI
+
+On Linux or macOS the default build includes both interfaces. Only the desktop needs a graphical session.
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release --locked
+./bin/voicebrief-rs --help
+./bin/voicebrief-rs --gui
+```
+
+#### Build the CLI only
+
+Use this on Windows or on a machine without GTK. Start with the [native dependencies and Rust toolchain](#install-voicebrief-rust) above, skipping the GTK packages. The CLI-only executable supports transcription and both formatting modes.
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release --locked --no-default-features
+```
+
+On Linux or macOS run `./bin/voicebrief-rs --help`. On Windows use PowerShell.
+
+```powershell
+.\bin\voicebrief-rs.ps1 --help
+```
+
+The [shell](bin/voicebrief-rs) and [PowerShell](bin/voicebrief-rs.ps1) launchers look in `rust/target/release` first and then `rust/target/debug`. They honor `CARGO_TARGET_DIR` and keep your working directory. If neither build exists, they use Cargo to build and run the default release, with CLI only on Windows. Rebuild explicitly after source changes or to switch variants.
+
+### Optional user installation
+
+To run `voicebrief-rs` from any directory without keeping the checkout on your `PATH`, install one variant directly with Cargo. You can use this in place of the build step above.
+
+| Variant | Command from the repository root |
+| --- | --- |
+| Desktop and CLI | `cargo install --path rust --locked` |
+| CLI only | `cargo install --path rust --locked --no-default-features` |
+
+Cargo normally installs the executable in `~/.cargo/bin` or `%USERPROFILE%\.cargo\bin`. Check that directory is on `PATH` and run `voicebrief-rs --help`. To remove the Cargo installation, run `cargo uninstall voicebrief-rs`. The Python launcher stays in place.
+
+## Install VoiceBrief Python
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the native dependencies for [PyGObject](https://pygobject.gnome.org/getting_started.html), Cairo and FFmpeg. The [Python project](pyproject.toml) includes PyGObject and pycairo in its regular dependencies, so a single sync covers the CLI and desktop.
+
+**Ubuntu or Debian** with `libgirepository-2.0-dev` available
+
+```sh
+sudo apt update
+sudo apt install build-essential ffmpeg pkg-config python3-dev libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-4.0
+```
+
+**macOS** with the Xcode Command Line Tools and Homebrew
+
+```sh
+brew install ffmpeg pkg-config cairo gobject-introspection gtk4
+```
+
+Sync the environment and check the Python CLI from the repository root.
+
+```sh
+uv sync --locked --python 3.13
+uv run python -m voicebrief --help
+uv run python -m voicebrief --gui
+```
+
+Python 3.11 and 3.12 are also supported. On Python 3.13, uv installs the `audioop-lts` backport automatically. The existing [shell launcher](bin/voicebrief) uses uv when available. The [PowerShell launcher](bin/voicebrief.ps1) uses the active Python environment. On Windows, activate it with `.\.venv\Scripts\Activate.ps1` before running `voicebrief.ps1`.
+
+## OpenAI configuration
+
+Both applications read `OPENAI_API_KEY` from the environment or a private `.env` file. When working from the repository root, you can share one `.env` file there. Existing process values take priority.
+
+```dotenv
+OPENAI_API_KEY=replace_with_your_key
+OPENAI_MODEL=gpt-6-luna
+```
+
+`OPENAI_MODEL` is optional and selects the text model. The default is `gpt-6-luna`. Choose a model available to your account. Speech recognition uses `whisper-1` first and falls back to `gpt-4o-mini-transcribe` if the primary request fails.
+
+When launching Rust from elsewhere, set `VOICEBRIEF_ENV_FILE` to an absolute path or use `~/.config/voicebrief-rs/env`. See [Rust settings](rust/README.md#settings) for file lookup order and endpoint configuration.
+
+Keep your key out of version control. Transcription sends audio to the configured service. Formatting also sends the raw text and custom instructions. These requests may incur charges. Help and offline tests need no key.
 
 ## Usage
 
-Usage of the tool:
+Use the repository launchers directly or add `bin/` to the current session's `PATH`. From the repository root, run `. ./setpath.sh` in a POSIX shell or `. .\setpath.ps1` in PowerShell. Use the examples for your chosen application. The `--gui` examples require a desktop build.
 
-```bash
-voicebrief -h
-usage: voicebrief [-h] [-v] [-m] [-o] [-V] [--custom-instructions CUSTOM_INSTRUCTIONS]
-                  [--prompt-file PROMPT_FILE] [--log-level {CRITICAL,ERROR,WARNING,INFO,DEBUG}] [-g]
-                  [path] [destination]
+```sh
+# Rust
+voicebrief-rs audio.mp3
+voicebrief-rs "meeting recording.mp4" notes -o -m
+voicebrief-rs --gui
 
-Voicebrief - Converts video / audio conversations to text and subsequently provides a summary into a manageable report.
-
-positional arguments:
-  path         Path to the media file
-  destination  Optional destination directory (default: directory of "path" parameter)
-
-options:
-  -h, --help            show this help message and exit
-  -v, --video           Consider "path" to be a video and extract the audio
-  -m, --markdown        Generate a full human-readable markdown transcript with highest fidelity
-  -o, --optimized       Generate optimized transcript (processed and structured version)
-  -V, --verbose         Enable verbose debug logging (same as --log-level DEBUG)
-  --custom-instructions CUSTOM_INSTRUCTIONS
-                        Append additional instructions to the built-in LLM prompt.
-  --prompt-file PROMPT_FILE
-                        Read additional LLM instructions from a UTF-8 text file.
-  --log-level LEVEL     Set log level. Env fallback: VOICEBRIEF_LOG_LEVEL.
-  -g, --gui             Launch the GTK interface (requires the optional `gui` extra)
-
-```
-
-When dealing with audio files larger than 20Mb, the audio file will be "split" into different files, stored in the sub-directoty "chunks" of the _destination_ path. For each audio file a transcript text will be saved (stored with the prefix "transcript"). 
-
-### Output Options
-
-Voicebrief provides flexible output options:
-
-- **Raw transcripts** (always generated): Original transcriptions from OpenAI Whisper, saved with prefix "transcription_"
-- **Optimized transcript** (`-o, --optimized`): AI-processed and structured version with improved organization and paragraph formatting, saved with prefix "optimized_"
-- **Markdown transcript** (`-m, --markdown`): Full human-readable markdown document with highest fidelity to original content, formatted with proper headings and structure, saved as "full_md_*.md"
-
-You can use `-m` and `-o` together to generate both versions, or neither to get only raw transcripts.
-
-**Examples:**
-```bash
-# Generate only raw transcripts
+# Python
 voicebrief audio.mp3
-
-# Generate raw transcripts + optimized version
-voicebrief audio.mp3 -o
-
-# Generate raw transcripts + markdown version
-voicebrief audio.mp3 -m
-
-# Generate all versions (raw + optimized + markdown)
-voicebrief audio.mp3 -o -m
-
-# Process video with markdown output
-voicebrief video.mp4 -v -m
+voicebrief "meeting recording.mp4" notes -o -m
+voicebrief --gui
 ```
 
-To use the GUI, install the optional dependencies with `uv sync --extra gui` (Linux GNOME and macOS are supported). The GTK window provides file pickers and toggles for all CLI parameters.
+Both CLIs accept `SOURCE [DESTINATION]` and the following options.
 
-### Custom LLM Instructions
+| Option | Effect |
+| --- | --- |
+| `-v`, `--video` | Force audio extraction. MP4, MOV, MKV, AVI and WebM are detected automatically. |
+| `-o`, `--optimized` | Save an edited and organized transcript. |
+| `-m`, `--markdown` | Save the full transcript as Markdown. Combine with `-o` for both formats. |
+| `--custom-instructions TEXT` | Append instructions to each formatting prompt. |
+| `--prompt-file FILE` | Read instructions from a UTF-8 file. Choose one instruction source. |
+| `-V`, `--verbose` | Enable debug logging. Lowercase `-v` controls extraction. |
+| `--log-level LEVEL` | Choose `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. The environment setting is `VOICEBRIEF_LOG_LEVEL`. |
+| `-g`, `--gui` | Open the desktop. Use this flag alone. |
+| `-h`, `--help` | Show command help. |
 
-You can append your own instructions to the built-in post-processing prompt used for optimized and markdown transcript generation.
-
-```bash
-# Inline extra instructions
-voicebrief audio.mp3 -o --custom-instructions "Preserve speaker names and add a short action-items section."
-
-# Load extra instructions from a file
+```sh
+voicebrief-rs audio.mp3 -o --custom-instructions "Preserve speaker names."
 voicebrief audio.mp3 -m --prompt-file my_prompt.txt
 ```
 
-The GUI provides the same capability through the `Custom LLM instructions` text box.
+The GTK desktop offers source and destination pickers, extraction settings, log level and a custom instructions editor. It writes raw and optimized transcripts. Use the CLI for Markdown.
 
-### Logging
+### Output files
 
-- Set a log level via flag:
-  - `voicebrief --log-level DEBUG <path>`
-  - or shorthand: `voicebrief -V <path>`
-- Or via environment variable:
-  - `VOICEBRIEF_LOG_LEVEL=DEBUG voicebrief <path>`
-- Logs include steps for video->audio extraction, ffmpeg chunking, transcription calls, and summary writing.
+For `meeting.mp4`, extraction creates `meeting.wav` and `meeting.mp3` beside the video. An unsplit recording produces `transcription_meeting.txt`. With both formatting flags, it also produces `optimized_transcription_meeting.txt` and `full_md_transcription_meeting.md`.
 
+Audio at or above 20 MiB is split into numbered files such as `meeting_chunks/meeting_000.mp3`. Each chunk gets a raw text file. Combined filenames use the first transcript's stem. An explicit destination moves only the text outputs. Otherwise text is saved beside the audio or its chunks.
+
+Rust preserves existing outputs by adding numeric suffixes. When comparing the applications, use separate copies of the recording to keep audio and chunk files separate too.
 
 ## Development
-[Activate the Python virtual environment](https://github.com/astral-sh/uv#usage) with
 
-```bash
-uv venv
-source .venv/bin/activate
+Run the offline Rust suite from the repository root. Add `--no-default-features` for the CLI-only build.
+
+```sh
+cargo test --manifest-path rust/Cargo.toml --locked
 ```
 
-## LEFT TO(BE)DO(NE)
+The [Rust guide](rust/README.md#checks-and-packages) covers formatting, linting, GTK testing and release packages. For Python, run the tests or the complete check sequence.
 
-### Prompt engineering (COULD HAVE)
+```sh
+uv run python -B -m pytest -q -p no:cacheprovider
+uv run check-all
+```
 
-The summary should have certain guarantees related with the key-points and perhaps some meta-data: key participants, tone of conversation etc. 
-
-## System Dependencies
-
-### Why FFmpeg?
-
-'Voicebrief' utilizes the `moviepy` library for extensive video editing operations. `moviepy` itself relies on `FFmpeg`, a powerful multimedia framework capable of handling a vast array of video and audio formats. This dependency is crucial as `FFmpeg` performs the encoding and decoding of media, allowing 'voicebrief' to manipulate video and audio data effectively.
-
-### Verifying FFmpeg Installation
-
-Before using 'voicebrief', ensure that `FFmpeg` is installed and accessible from your system's command line interface (CLI). Here's how you can verify the installation of `FFmpeg` on different operating systems:
-
-#### Windows
-
-1. Open the Command Prompt.
-2. Type `ffmpeg -version` and press Enter.
-3. If `FFmpeg` is installed, you will see the version information.
-4. If you get an error saying 'ffmpeg' is not recognized, it is not installed.
-
-#### Linux
-
-1. Open a Terminal window.
-2. Type `ffmpeg -version` and press Enter.
-3. If `FFmpeg` is installed, you will see the version information.
-4. If it's not installed, you might see a command suggestion for installation or an error message.
-
-#### macOS
-
-1. Open the Terminal app.
-2. Type `ffmpeg -version` and press Enter.
-3. If `FFmpeg` is installed, the version information will be displayed.
-4. If it's not installed, you'll receive an error message indicating it's not found.
-
-### Installing FFmpeg
-
-If `FFmpeg` is not installed, follow the instructions below for your operating system:
-
-#### Windows
-
-1. Download the `FFmpeg` build from https://ffmpeg.org/download.html#build-windows.
-2. Extract the downloaded ZIP file.
-3. Add the `bin` folder within the extracted folder to your system's Environment Variables in the Path section.
-4. Verify the installation by following the verification steps above.
-
-#### Linux (Ubuntu/Debian)
-
-1. Update your package list: `sudo apt-get update`.
-2. Install `FFmpeg` by running: `sudo apt-get install ffmpeg`.
-3. Verify the installation using the steps provided in the verification section.
-
-#### macOS
-
-1. Install Homebrew, if it's not already installed, with: `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`.
-2. Install required system dependencies:
-   ```bash
-   brew install pkg-config cairo ffmpeg
-   ```
-   - `pkg-config` and `cairo` are required for building pycairo (GTK dependency)
-   - `ffmpeg` is required by moviepy/pydub
-3. Verify the FFmpeg installation using the steps provided in the verification section.
-
-**Note:** On Python 3.13+, the stdlib `audioop` was removed. Voicebrief declares the `audioop-lts` backport automatically for 3.13, so a normal `uv sync` installs it; no extra steps needed.
-
-Ensure that `FFmpeg` is correctly installed and configured before proceeding with the usage of 'voicebrief'.
-
+[check-all](devenv/run_checks.py) runs Black, Flake8, mypy and pytest in order and stops at the first failure. Black formats files in place. Flake8 uses [.flake8](.flake8). The Python project migrated from Poetry to uv with [poetry2uv](https://github.com/soyrochus/poetry2uv).
 
 ## Contributing & Principles of Participation
 
@@ -248,15 +227,14 @@ to discuss what you would like to change.
 
 Please make sure to update tests as appropriate.
 
-Everyone is invited and welcome to contribute: open issues, propose pull requests, share ideas, or help improve documentation.  
-Participation is open to all, regardless of background or viewpoint.  
+Everyone is welcome to open issues, propose pull requests, share ideas or improve documentation.
+Participation is open to all, regardless of background or viewpoint.
 
-This project follows the [FOSS Pluralism Manifesto](./FOSS_PLURALISM_MANIFESTO.md),  
-which affirms respect for people, freedom to critique ideas, and space for diverse perspectives.  
+This project follows the [FOSS Pluralism Manifesto](./FOSS_PLURALISM_MANIFESTO.md),
+which affirms respect for people, freedom to critique ideas, and space for diverse perspectives.
 
 ## Copyright and license
 
 Copyright © 2024,2026 Iwan van der Kleijn
 
-Licensed under the MIT License 
-[MIT](https://choosealicense.com/licenses/mit/)
+Licensed under the [MIT License](LICENSE.txt).

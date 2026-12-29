@@ -8,7 +8,7 @@ Users keep their existing Python commands, desktop launchers and automation. The
 
 **Replacing Python is deferred.** Releasing the Rust application, matching features or meeting performance goals will not change the default, deprecate the Python application or remove any Python files. Any such change requires a separate proposal and an explicit future decision.
 
-[Python baseline at `6ae7c88`](https://github.com/soyrochus/voicebrief/tree/6ae7c883df0151185133033c2eac9afac4c69de7) · [Current usage](README.md) · [Desktop layout](specs/new_form.png)
+[Python baseline at `6ae7c88`](https://github.com/soyrochus/voicebrief/tree/6ae7c883df0151185133033c2eac9afac4c69de7) · [Current usage](../README.md) · [Desktop layout](new_form.png)
 
 **Review guide.** Start with the [open decisions](#1-scope-and-review-decisions), then review the [Rust architecture](#2-target-architecture), [compatibility requirements](#3-compatibility-requirements), [media checks](#4-input-safety-and-audio-fidelity), [milestones](#6-rust-development-milestones) and [release checklist](#7-rust-release-and-coexistence-checks).
 
@@ -46,13 +46,13 @@ Use `rust/Cargo.toml` and `rust/Cargo.lock` for the Rust project. A shared Rust 
 
 | Python reference | Independent Rust implementation | Required behavior |
 |---|---|---|
-| [Command line](voicebrief/__main__.py) and [logging](voicebrief/logging_utils.py) | `cli`, `config` and `logging`, with `clap`, a dotenv reader and structured logs | Parse options, resolve settings, load prompt files and return the expected exit status. |
-| [GTK application](voicebrief/gui.py) | `desktop` using Rust GTK 4 bindings | Keep widgets on the UI thread, run work in the background and deliver status, errors and completion events. |
-| [Pipeline](voicebrief/app.py) and [transcript data](voicebrief/data.py) | `runner`, `types` and `output` | Own source and destination paths, ordered transcripts, optional formatted outputs and the audio extraction flag. |
-| [MoviePy and pydub conversion](voicebrief/video.py) | `media::probe` and `media::extract` using Rust process APIs | Inspect streams, select the correct track, produce WAV and MP3, verify outputs and clean up failed jobs. |
-| [Audio splitting](voicebrief/audio.py) | `media::partition` | Estimate segment duration, run FFmpeg stream copy, recheck sizes and preserve chunk order. |
-| [Speech and text requests](voicebrief/gptapi.py) | Rust `speech` and `text` adapters using an HTTP client and JSON types, for example `reqwest` and `serde` | Send multipart audio and chat requests, retain model overrides, handle fallback and validate replies. |
-| [Tokenization, prompts and text batching](voicebrief/gptapi.py) | `tokenizer`, `batching` and `prompts` with a Rust tokenizer candidate such as `tiktoken-rs` | Match encoding selection and measured boundaries on saved examples. Ensure tokenizer data is available without a Python cache. |
+| [Command line](../voicebrief/__main__.py) and [logging](../voicebrief/logging_utils.py) | `cli`, `config` and `logging`, with `clap`, a dotenv reader and structured logs | Parse options, resolve settings, load prompt files and return the expected exit status. |
+| [GTK application](../voicebrief/gui.py) | `desktop` using Rust GTK 4 bindings | Keep widgets on the UI thread, run work in the background and deliver status, errors and completion events. |
+| [Pipeline](../voicebrief/app.py) and [transcript data](../voicebrief/data.py) | `runner`, `types` and `output` | Own source and destination paths, ordered transcripts, optional formatted outputs and the audio extraction flag. |
+| [MoviePy and pydub conversion](../voicebrief/video.py) | `media::probe` and `media::extract` using Rust process APIs | Inspect streams, select the correct track, produce WAV and MP3, verify outputs and clean up failed jobs. |
+| [Audio splitting](../voicebrief/audio.py) | `media::partition` | Estimate segment duration, run FFmpeg stream copy, recheck sizes and preserve chunk order. |
+| [Speech and text requests](../voicebrief/gptapi.py) | Rust `speech` and `text` adapters using an HTTP client and JSON types, for example `reqwest` and `serde` | Send multipart audio and chat requests, retain model overrides, handle fallback and validate replies. |
+| [Tokenization, prompts and text batching](../voicebrief/gptapi.py) | `tokenizer`, `batching` and `prompts` with a Rust tokenizer candidate such as `tiktoken-rs` | Match encoding selection and measured boundaries on saved examples. Ensure tokenizer data is available without a Python cache. |
 
 ### How one job runs
 
@@ -69,7 +69,7 @@ Use `rust/Cargo.toml` and `rust/Cargo.lock` for the Rust project. A shared Rust 
 - Retain the positional source and optional destination. Preserve `-v/--video`, `-m/--markdown`, `-o/--optimized`, `-V/--verbose`, `--custom-instructions`, `--prompt-file`, `--log-level`, `-g/--gui` and help. Test the distinction between lowercase `-v` and uppercase `-V`.
 - Preserve exit status 0 for success, 1 for processing errors and 2 for usage errors. Test the existing cases where combining inline instructions with a prompt file returns 1 and mixing `--gui` with a media path returns 2. Help must work without credentials, a display or FFmpeg.
 - Keep source and destination pickers, forced extraction off by default, automatic video detection on, log level selection, custom instructions, Start Processing and the activity log. The current GUI generates an optimized transcript and leaves Markdown off. Match that behavior.
-- Follow the [layout instructions](AGENTS.md) and [target image](specs/new_form.png). Both path fields expand horizontally. Switches remain compact. The log below Start Processing fills the remaining height. Retain the custom instructions editor added after the reference image. Verify resizing, keyboard navigation and long paths.
+- Follow the [layout instructions](../AGENTS.md) and [target image](new_form.png). Both path fields expand horizontally. Switches remain compact. The log below Start Processing fills the remaining height. Retain the custom instructions editor added after the reference image. Verify resizing, keyboard navigation and long paths.
 - Disable repeat starts while work is active. Restore the button after success or failure. Handle a missing display with an actionable message. Test GUI launch from the desktop as well as a shell, including macOS library discovery without the Python re-execution workaround.
 
 ### Files and destinations
@@ -100,7 +100,7 @@ Treat the settings and model names below as the behavior of the pinned baseline.
 | Formatting | Preserve order, blank-input behavior and preferential splitting at paragraphs and words. Recheck each final batch against the budget. Join optimized replies with `\n\n` and Markdown replies with `\n\n---\n\n`. |
 | Failure handling | Reject a missing transcript list before creating a client. Blank transcripts make no formatting requests. Require nonblank content and a `stop` finish reason for each formatted batch. A failed batch must leave no partial formatted file. |
 
-The [sample environment file](example.env) lists Azure settings, but [the current client](voicebrief/gptapi.py) constructs a direct OpenAI client. Under V8, document effective settings in `rust/README.md` and leave the legacy sample and `.env` unchanged. Never silently reroute an upload to a different provider. Keep credentials, request bodies, prompts and transcript contents out of logs and packaged examples.
+The [sample environment file](../example.env) lists Azure settings, but [the current client](../voicebrief/gptapi.py) constructs a direct OpenAI client. Under V8, document effective settings in `rust/README.md` and leave the legacy sample and `.env` unchanged. Never silently reroute an upload to a different provider. Keep credentials, request bodies, prompts and transcript contents out of logs and packaged examples.
 
 ## 4. Input safety and audio fidelity
 
@@ -121,7 +121,7 @@ Write to temporary files, check both outputs and publish them under V3. On failu
 
 ### Preserve partitioning and order
 
-Use the original audio path below 20 MiB. At or above that threshold, estimate segment duration from measured size and duration using the existing 0.85 safety factor. Preserve the whole-second rounding and lower bound of one second. The existing [audio test](tests/test_audio.py) expects 728 seconds for a 28 MiB recording lasting 1,200 seconds.
+Use the original audio path below 20 MiB. At or above that threshold, estimate segment duration from measured size and duration using the existing 0.85 safety factor. Preserve the whole-second rounding and lower bound of one second. The existing [audio test](../tests/test_audio.py) expects 728 seconds for a 28 MiB recording lasting 1,200 seconds.
 
 Use FFmpeg stream copy, numbered chunks and reset timestamps. Recheck each chunk's size and subdivide only oversized pieces. Keep subdivisions in place in the sequence. Fail clearly if repeated splitting makes no progress. Never upload an oversized piece.
 
@@ -166,10 +166,10 @@ Every milestone adds to the Rust application. The Python application remains usa
 
 ### Independent builds and distribution
 
-- Keep Rust formatting, linting, tests and packaging separate from [the Python checks](devenv/run_checks.py). Use a dedicated Rust build workflow and Rust-specific artifact names. Keep the existing root manifests, lockfiles, `.python-version` and `.flake8` unchanged.
-- Install `voicebrief-rs` or `voicebrief-rs.exe` in its own location with a distinct desktop application ID and “VoiceBrief Rust” shortcut. Preserve [the shell launcher](bin/voicebrief), [PowerShell launcher](bin/voicebrief.ps1) and PATH setup scripts. Keep the existing `voicebrief` command bound to Python.
+- Keep Rust formatting, linting, tests and packaging separate from [the Python checks](../devenv/run_checks.py). Use a dedicated Rust build workflow and Rust-specific artifact names. Keep the existing root manifests, lockfiles, `.python-version` and `.flake8` unchanged.
+- Install `voicebrief-rs` or `voicebrief-rs.exe` in its own location with a distinct desktop application ID and “VoiceBrief Rust” shortcut. Preserve [the shell launcher](../bin/voicebrief), [PowerShell launcher](../bin/voicebrief.ps1) and PATH setup scripts. Keep the existing `voicebrief` command bound to Python.
 - Verify FFmpeg, ffprobe, required encoders, native GUI libraries and tokenizer data on clean systems. Confirm the CLI operates without a graphical session. If GTK linkage prevents headless installation, provide a CLI-only build while keeping the full desktop release.
-- Add independent equivalents of the [audio](tests/test_audio.py), [CLI](tests/test_cli.py) and [batching tests](tests/test_gptapi_batching.py) under `rust/tests/`. Preserve coverage from the [manual validation tool](tests/manual_luna_validation.py) and its [validation notes](tests/LUNA_VALIDATION.md). Keep paid tests explicitly opt-in. The offline suite must run without an API account.
+- Add independent equivalents of the [audio](../tests/test_audio.py), [CLI](../tests/test_cli.py) and [batching tests](../tests/test_gptapi_batching.py) under `rust/tests/`. Preserve coverage from the [manual validation tool](../tests/manual_luna_validation.py) and its [validation notes](../tests/LUNA_VALIDATION.md). Keep paid tests explicitly opt-in. The offline suite must run without an API account.
 - Put Rust installation, usage and configuration guidance in `rust/README.md`. Read compatible environment settings without rewriting the legacy configuration. Give Rust separate settings, logs and cache locations for anything it persists. Do not copy secrets into builds or test fixtures.
 
 ## 7. Rust release and coexistence checks

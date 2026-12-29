@@ -2,31 +2,52 @@
 
 `voicebrief-rs` transcribes recordings from a terminal or a GTK 4 desktop. It runs independently of the Python application. Both can stay installed. No Python interpreter, Python package manager, tokenizer cache, or running Python service is required. The existing `voicebrief` command, launchers and file associations stay in place.
 
-## Quick start
+## Quick start from source
 
-From the repository root, with a current stable Rust toolchain, GTK development files, FFmpeg and ffprobe installed, run
+If you extracted a release archive, skip the build and follow [Install a release archive](#install-a-release-archive). For a source build, install the [native dependencies](#native-dependencies) and choose one of the following commands from the **repository root**.
+
+**Desktop and CLI on Linux or macOS**
 
 ```sh
 cargo build --manifest-path rust/Cargo.toml --release --locked
-rust/target/release/voicebrief-rs --help
-rust/target/release/voicebrief-rs --gui
+./bin/voicebrief-rs --help
+./bin/voicebrief-rs --gui
 ```
 
-For a server or a machine without GTK, append `--no-default-features` to the build command. Both builds produce the same executable name. Building again in the same target directory updates that executable. Neither build installs anything into the Python environment.
+**CLI only on Linux, macOS or Windows**
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release --locked --no-default-features
+```
+
+Check the result with `./bin/voicebrief-rs --help` in a POSIX shell or `.\bin\voicebrief-rs.ps1 --help` in Windows PowerShell. The compiled executable is `rust/target/release/voicebrief-rs` (`.exe` on Windows). Both builds use the same path. Rerun the desired build command to switch variants or pick up source changes.
+
+The checkout's launchers look for a release build, then a debug build, under `rust/target` or `CARGO_TARGET_DIR`. If both are missing, they run Cargo with the desktop feature on Linux and macOS and without it on Windows. Build the CLI explicitly before first use on a machine without GTK. The launchers keep your current working directory for relative paths and settings lookup.
+
+To install directly into Cargo's executable directory, run `cargo install --path rust --locked` from the repository root. Add `--no-default-features` for the CLI only. Run `voicebrief-rs --help` to verify the installation. Use `cargo uninstall voicebrief-rs` to remove a Cargo installation.
 
 Processing sends audio to the configured OpenAI service. Optional formatting also sends the raw text and any custom instructions. These calls may incur charges. Use recordings you are authorized to submit. Help and offline tests require no account.
 
 ## Native dependencies
 
-Use Rust stable with the 2024 edition and a native linker. The build downloads the locked crates once. For disconnected builds, populate the Cargo cache with `cargo fetch --locked` from this directory first.
+All installations need FFmpeg and ffprobe on `PATH` for the full media workflow. A desktop executable also needs the GTK 4 runtime. The archives use system libraries and media tools.
+
+For source builds install the current stable Rust toolchain using [rustup](https://rust-lang.org/tools/install/). It includes Cargo. Open a new shell and verify `rustc --version` and `cargo --version`. Cargo reads the dependencies from `rust/Cargo.toml` and uses the versions in `rust/Cargo.lock`. To prepare for an offline build, run `cargo fetch --manifest-path rust/Cargo.toml --locked` while connected.
 
 | Platform | Build and runtime requirements |
 | --- | --- |
-| Linux | On Debian or Ubuntu, install `build-essential pkg-config ffmpeg` and, for the desktop build, `libgtk-4-dev`. A prebuilt desktop executable needs the compatible GTK 4 runtime. |
-| macOS | Install the Command Line Tools and Rust stable. With Homebrew use `brew install ffmpeg pkg-config gtk4`. Build on the target architecture. The app launcher adds standard Homebrew directories to its search path. |
-| Windows | Install Rust stable with the MSVC build tools. Use `cargo build --release --locked --no-default-features` from this directory. Put `ffmpeg.exe` and `ffprobe.exe` on PATH. Windows desktop packaging is deferred. |
+| Ubuntu or Debian | Run `sudo apt update` and `sudo apt install build-essential ffmpeg`. For the desktop add `sudo apt install pkg-config libgtk-4-dev`. |
+| macOS | Install the Xcode Command Line Tools with `xcode-select --install` if needed. Use `brew install ffmpeg` and, for the desktop, `brew install pkg-config gtk4`. The app launcher adds standard Homebrew directories to its search path. |
+| Windows | Install the [MSVC build tools and Windows SDK](https://rust-lang.github.io/rustup/installation/windows-msvc.html). Add the `bin` directory of a [Windows FFmpeg build](https://ffmpeg.org/download.html#build-windows) to `PATH`. Use the CLI-only build. |
 
-The full executable works from a shell without a graphical session if the GTK libraries are installed. Only `--gui` needs a display. The CLI-only executable has no GTK linkage. Both builds require ffprobe for every recording. FFmpeg must support decoding the input, PCM signed 16-bit WAV, the `libmp3lame` encoder and the segment muxer for extraction and splitting. Check `ffprobe -version`, `ffmpeg -encoders` and `ffmpeg -muxers`. The archives use system libraries and media tools. They do not redistribute FFmpeg or GTK.
+Only `--gui` needs a display. The full executable still links GTK when used from the terminal. The CLI-only build has no GTK dependency.
+
+| Check | What to look for |
+| --- | --- |
+| `ffprobe -version` and `ffmpeg -version` | Both commands print a version. Rust uses ffprobe before every upload. |
+| `ffmpeg -hide_banner -encoders` | `pcm_s16le` and `libmp3lame` for WAV and MP3 extraction |
+| `ffmpeg -hide_banner -muxers` | `segment` for splitting large recordings |
+| `pkg-config --modversion gtk4` | A GTK 4 version for desktop source builds. If this fails, check the GTK development package and the `pkg-config` search path. |
 
 ## Settings
 
@@ -47,7 +68,7 @@ The client uses direct OpenAI endpoints. Azure settings in the legacy sample hav
 
 ## Using the application
 
-After installing the executable or adding its directory to PATH, for example
+After installation, run the following examples with `voicebrief-rs` on `PATH`. From a checkout, you can substitute `./bin/voicebrief-rs` or `.\bin\voicebrief-rs.ps1`.
 
 ```sh
 voicebrief-rs meeting.wav
@@ -89,21 +110,33 @@ The synchronous `voicebrief_rs` library exposes `Options::new`, `Config::load`, 
 
 ## Checks and packages
 
-From `rust/` run
+From `rust/`, select the Make targets for your build. The check targets use Cargo tests and Clippy. The full check also runs rustfmt. If needed, install these components with `rustup component add clippy rustfmt`.
 
-```sh
-make check
-make check-cli
-xvfb-run -a env GDK_BACKEND=x11 GSK_RENDERER=cairo make check-desktop
-make package-cli
-make package
-```
+| Task | Command from `rust/` |
+| --- | --- |
+| Check the default build | `make check` |
+| Check the CLI-only build | `make check-cli` |
+| Exercise the desktop in a graphical session | `make check-desktop` |
+| Exercise the desktop under Xvfb on Linux | `xvfb-run -a env GDK_BACKEND=x11 GSK_RENDERER=cairo make check-desktop` |
+| Package the desktop and CLI together on Linux or macOS | `make package` |
+| Package the CLI only on Linux or macOS | `make package-cli` |
+| Package the CLI on Windows | `.\packaging\package-windows.ps1` |
 
-The check targets run rustfmt, Clippy and Cargo tests for the relevant build. Tests generate temporary recordings and use loopback HTTP servers with dummy keys. They require local socket access, FFmpeg and ffprobe. The desktop test needs GTK and a display. A regular `cargo test --locked` skips the display test and the paid validation. See [validation notes](VALIDATION.md) for measurements and the separately gated synthetic model test.
+Without Make, use `cargo test --locked` or `cargo test --locked --no-default-features` from `rust/`. Tests generate temporary recordings and use loopback HTTP servers with dummy keys. They require local socket access, FFmpeg and ffprobe. Regular tests skip the desktop test and the paid validation. See [validation notes](VALIDATION.md) for measurements and the separately gated synthetic model test.
 
-On Linux or macOS, `packaging/package.sh` creates a native desktop and CLI archive in `dist/`. Use `--cli` for a smaller dependency set. On Windows run `./packaging/package-windows.ps1` from PowerShell for the CLI ZIP. Archives contain only the Rust release executable, applicable launchers, documentation and license.
+The packaging scripts write archives to `rust/dist/`. Archives contain the Rust release executable, applicable launchers, documentation and license.
 
-Extract the archive into its own directory. On Linux, from that extracted directory, install for the current user with
+## Install a release archive
+
+Choose the archive for your operating system and architecture. Prebuilt packages need no Rust toolchain. Extract the archive into its own directory and install the runtime dependencies for your platform.
+
+| Platform | CLI | Additional desktop dependency |
+| --- | --- | --- |
+| Ubuntu or Debian | `sudo apt install ffmpeg` | `sudo apt install libgtk-4-1` |
+| macOS | `brew install ffmpeg` | `brew install gtk4` |
+| Windows | Add the FFmpeg directory containing `ffmpeg.exe` and `ffprobe.exe` to `PATH`. | CLI only |
+
+On Linux, run these commands **from the extracted directory**. The archive's `bin/voicebrief-rs` is the compiled program. The file with the same name in a source checkout is a launcher that needs the rest of the checkout.
 
 ```sh
 install -Dm755 bin/voicebrief-rs "$HOME/.local/bin/voicebrief-rs"
